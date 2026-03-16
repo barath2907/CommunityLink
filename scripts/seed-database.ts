@@ -23,7 +23,7 @@ if (!supabaseUrl || !supabaseKey) {
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-async function chunkedInsert(tableName, data, chunkSize = 500) {
+async function chunkedInsert(tableName: string, data: string | any[], chunkSize = 500) {
   console.log(`Inserting ${data.length} records into ${tableName}...`);
   for (let i = 0; i < data.length; i += chunkSize) {
     const chunk = data.slice(i, i + chunkSize);

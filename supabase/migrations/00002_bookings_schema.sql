@@ -29,6 +29,4 @@ CREATE POLICY "Enable public access for select app_bookings" ON app_bookings FOR
 CREATE POLICY "Enable public access for insert app_bookings" ON app_bookings FOR INSERT WITH CHECK (true);
 CREATE POLICY "Enable public access for update app_bookings" ON app_bookings FOR UPDATE USING (true);
 CREATE POLICY "Enable public access for delete app_bookings" ON app_bookings FOR DELETE USING (true);
-
--- Enable Realtime for bookings table
 alter publication supabase_realtime add table app_bookings;

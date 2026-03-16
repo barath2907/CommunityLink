@@ -62,7 +62,7 @@ export default function LiveLocationTracker({
   };
 
   return (
-    <Card className="p-4 bg-gradient-to-br from-blue-50 to-indigo-50">
+    <Card className="p-4 bg-gradient-to-br from-orange-50 to-rose-50">
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-2">
           <Navigation className={`h-5 w-5 ${isTracking ? "text-green-600 animate-pulse" : "text-gray-400"}`} />

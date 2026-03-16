@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { GoogleMap, useJsApiLoader, DirectionsRenderer, Marker } from "@react-google-maps/api";
-import { ArrowLeft, Phone, MessageSquare, Star, Info } from "lucide-react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { GoogleMap, useJsApiLoader, Marker } from "@react-google-maps/api";
+import { ArrowLeft, Phone, MessageSquare, Star, Info, CheckCircle2, ExternalLink } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
+import { supabase } from "../../lib/supabase";
 
 const libraries: ("places" | "geometry")[] = ["places", "geometry"];
 
@@ -31,21 +32,36 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
   const [eta, setEta] = useState<string>("Calculating...");
   const [status, setStatus] = useState<string>("Provider assigned");
   
-  // Get coordinates from booking details with fallback
-  const userLoc = { 
-    lat: booking.details?.userLocation?.lat || 13.0827, 
-    lng: booking.details?.userLocation?.lng || 80.2707 
+  // Memoize coordinates to prevent unstable triggers
+  const userLoc = useMemo(() => ({ 
+    lat: Number(booking.details?.userLocation?.lat) || 13.0827, 
+    lng: Number(booking.details?.userLocation?.lng) || 80.2707 
+  }), [booking.details?.userLocation?.lat, booking.details?.userLocation?.lng]);
+  
+  const providerLoc = useMemo(() => ({ 
+    lat: Number(booking.details?.providerLocation?.lat) || 13.0454, 
+    lng: Number(booking.details?.providerLocation?.lng) || 80.2378 
+  }), [booking.details?.providerLocation?.lat, booking.details?.providerLocation?.lng]);
+
+  const calculateHeading = (pos1: google.maps.LatLngLiteral, pos2: google.maps.LatLngLiteral) => {
+    if (!window.google || !window.google.maps || !window.google.maps.geometry) return 0;
+    
+    const p1Lat = Number(pos1.lat);
+    const p1Lng = Number(pos1.lng);
+    const p2Lat = Number(pos2.lat);
+    const p2Lng = Number(pos2.lng);
+
+    if (isNaN(p1Lat) || isNaN(p1Lng) || isNaN(p2Lat) || isNaN(p2Lng)) return 0;
+
+    return window.google.maps.geometry.spherical.computeHeading(
+      new google.maps.LatLng(p1Lat, p1Lng),
+      new google.maps.LatLng(p2Lat, p2Lng)
+    );
   };
   
-  const providerLoc = { 
-    lat: booking.details?.providerLocation?.lat || 13.0454, 
-    lng: booking.details?.providerLocation?.lng || 80.2378 
-  };
   
   const mapRef = useRef<google.maps.Map | null>(null);
-  const routePoints = useRef<google.maps.LatLng[]>([]);
-  const animationFrame = useRef<number>(0);
-  const progressIndex = useRef<number>(0);
+  const prevPosition = useRef<google.maps.LatLngLiteral>(providerLoc);
 
   const onLoad = useCallback((map: google.maps.Map) => {
     mapRef.current = map;
@@ -53,9 +69,9 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
 
   const onUnmount = useCallback(() => {
     mapRef.current = null;
-    cancelAnimationFrame(animationFrame.current);
   }, []);
 
+  // 1. Initial Route Calculation
   useEffect(() => {
     if (!isLoaded || !apiKey) return;
 
@@ -70,82 +86,92 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
       {
         origin: providerLoc,
         destination: userLoc,
-        travelMode: (window.google.maps.TravelMode as any).TWO_WHEELER || window.google.maps.TravelMode.DRIVING,
+        travelMode: window.google.maps.TravelMode.DRIVING
       },
       (result, travelStatus) => {
         if (travelStatus === window.google.maps.DirectionsStatus.OK && result) {
+          console.log("Directions found!");
           setDirections(result);
-          
           const leg = result.routes[0].legs[0];
           setEta(leg.duration?.text || "Unknown");
-          
-          // Extract points for animation
-          const path = result.routes[0].overview_path;
-          routePoints.current = path;
-          
-          if (path.length > 0) {
-            setCurrentPosition({ lat: path[0].lat(), lng: path[0].lng() });
-            
-            // Allow state update to finish before animating
-            setTimeout(() => {
-              startAnimation();
-            }, 500);
-          }
         } else {
-          console.error(`error fetching directions ${travelStatus}`);
+          console.warn(`Directions status: ${travelStatus}`);
+          setEta("Direct Route");
         }
       }
     );
-  }, [isLoaded, apiKey]);
+  }, [isLoaded, apiKey, providerLoc.lat, providerLoc.lng, userLoc.lat, userLoc.lng]);
 
-  const startAnimation = () => {
-    if (!window.google) return;
-    
-    // Simple mock animation along the polyline points
-    progressIndex.current = 0;
-    
-    let lastTime = performance.now();
-    const speed = 0.05; // points per frame
-    
-    const animate = (time: number) => {
-      progressIndex.current += speed;
-      const points = routePoints.current;
-      const idx = Math.floor(progressIndex.current);
-      
-      if (idx < points.length - 1) {
-        const p1 = points[idx];
-        const p2 = points[idx + 1];
-        const fraction = progressIndex.current - idx;
-        
-        // interpolate
-        const lat = p1.lat() + (p2.lat() - p1.lat()) * fraction;
-        const lng = p1.lng() + (p2.lng() - p1.lng()) * fraction;
-        
-        setCurrentPosition({ lat, lng });
-        
-        // Update status based on progress
-        const progressPct = idx / points.length;
-        if (progressPct > 0.8) setStatus("Provider arriving soon");
-        else if (progressPct > 0.2) setStatus("Provider is on the way");
-        
-        animationFrame.current = requestAnimationFrame(animate);
-      } else if (points.length > 0) {
-        // Arrived
-        const last = points[points.length - 1];
-        setCurrentPosition({ lat: last.lat(), lng: last.lng() });
-        setStatus("Provider has arrived!");
-        setEta("Arrived");
-      }
+  // Memoize the path array to prevent unstable references causing 'setAt' errors
+  const polylinePath = useMemo(() => [currentPosition || providerLoc, userLoc], [currentPosition, providerLoc, userLoc]);
+
+  // 2. Real-Time Subscription to Provider Movement
+  useEffect(() => {
+    if (!booking.id) return;
+
+    const channel = supabase
+      .channel(`booking_tracking_${booking.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'app_bookings',
+          filter: `id=eq.${booking.id}`
+        },
+        (payload: any) => {
+          const updated = payload.new;
+          if (updated.provider_location_lat && updated.provider_location_lng) {
+            const newLat = Number(updated.provider_location_lat);
+            const newLng = Number(updated.provider_location_lng);
+
+            if (isNaN(newLat) || isNaN(newLng)) return;
+
+            const newPos = { lat: newLat, lng: newLng };
+            
+            // Use functional update to avoid stale closures
+            setCurrentPosition(prev => {
+              if (prev) {
+                prevPosition.current = prev;
+              }
+              return newPos;
+            });
+            
+            // Pan map to follow if too far (optional logic)
+            // For now just update position
+            
+            // Dynamic status update
+            if (updated.status === 'completed') {
+               setStatus("Provider has arrived!");
+               setEta("Arrived");
+            } else {
+               setStatus("Provider is on the way");
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
     };
-    
-    animationFrame.current = requestAnimationFrame(animate);
-  };
+  }, [booking.id]);
+
+  // 3. Auto-fit bounds when no directions exist
+  useEffect(() => {
+    if (mapRef.current && !directions && isLoaded) {
+      const bounds = new window.google.maps.LatLngBounds();
+      bounds.extend(userLoc);
+      bounds.extend(currentPosition || providerLoc);
+      mapRef.current.fitBounds(bounds, { top: 50, bottom: 250, left: 50, right: 50 });
+    }
+  }, [directions, userLoc, currentPosition, providerLoc, isLoaded]);
 
   if (!apiKey) {
     return (
       <div className="p-8 text-center bg-white flex flex-col items-center justify-center h-[calc(100vh-80px)]">
         <div className="flex flex-col items-center">
-          <Info className="h-12 w-12 text-blue-500 mb-4" />
+          <Info className="h-12 w-12 text-orange-400 mb-4" />
           <h3 className="font-bold text-lg">Google Maps Key Missing</h3>
           <p className="text-gray-500 mt-2 max-w-md">Please ensure VITE_GOOGLE_MAPS_API_KEY is configured in your .env file with Directions and Maps JavaScript API enabled.</p>
           <Button variant="outline" className="mt-6" onClick={onClose}>
@@ -158,7 +184,7 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
 
   if (!isLoaded) return (
     <div className="flex justify-center items-center h-[calc(100vh-80px)] bg-gray-50">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500"></div>
     </div>
   );
 
@@ -180,7 +206,7 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
       <div className="flex-1 relative">
         <GoogleMap
           mapContainerStyle={{ width: '100%', height: '100%' }}
-          center={directions ? undefined : userLoc} // Center managed by bounds if directions exist
+          center={userLoc} // Always provide a fallback center
           zoom={13}
           onLoad={onLoad}
           onUnmount={onUnmount}
@@ -196,46 +222,33 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
             ]
           }}
         >
-          {directions && (
-             <DirectionsRenderer 
-               directions={directions} 
-               options={{
-                 suppressMarkers: true,
-                 preserveViewport: false,
-                 polylineOptions: {
-                   strokeColor: "#4F46E5",
-                   strokeWeight: 4,
-                   strokeOpacity: 0.8
-                 }
-               }}
-             />
-          )}
+           {/* Simplified View: Removed crashing Polylines and Directions */}
 
           {/* User Location Marker */}
           <Marker 
             position={userLoc} 
-            icon={{
-               path: window.google?.maps?.SymbolPath?.CIRCLE,
+            icon={window.google?.maps?.SymbolPath ? {
+               path: window.google.maps.SymbolPath.CIRCLE,
                scale: 8,
                fillColor: '#EF4444', 
                fillOpacity: 1,
                strokeWeight: 2,
                strokeColor: '#FFFFFF',
-            }}
+            } : undefined}
           />
 
           {/* Animated Provider Marker */}
-          {currentPosition && (
+          {currentPosition && window.google?.maps?.SymbolPath && (
             <Marker 
               position={currentPosition} 
               icon={{
-                 path: window.google?.maps?.SymbolPath?.FORWARD_CLOSED_ARROW,
+                 path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
                  scale: 6,
                  fillColor: '#10B981',
                  fillOpacity: 1,
                  strokeWeight: 2,
                  strokeColor: '#FFFFFF',
-                 rotation: heading(routePoints.current, Math.floor(progressIndex.current))
+                 rotation: calculateHeading(prevPosition.current, currentPosition || providerLoc)
               }}
             />
           )}
@@ -273,43 +286,67 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
               </div>
               
               <div className="text-right">
-                <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-medium px-3 py-1 text-sm rounded-full">
+                <Badge variant="secondary" className="bg-rose-50 text-rose-600 hover:bg-rose-100 font-medium px-3 py-1 text-sm rounded-full">
                   {status}
                 </Badge>
                 <p className="text-xs text-gray-400 mt-2 flex items-center justify-end gap-1">
-                  <Info className="h-3 w-3" /> Booking #{Math.floor(Math.random() * 90000 + 10000)}
+                  <Info className="h-3 w-3" /> Booking #{booking.id || "BK-0000"}
                 </p>
               </div>
             </div>
 
-            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-4 flex items-center justify-between mb-4 border border-blue-100/50">
+            <div className="bg-gradient-to-r from-orange-50 to-rose-50 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-orange-100/50">
               <div className="flex items-center gap-4">
                 <div className="relative">
-                  <img src={booking.provider?.imageUrl || "https://i.pravatar.cc/150?u=a042581f4e29026704d"} alt="Driver" className="w-[60px] h-[60px] rounded-full object-cover border-2 border-white shadow-sm" />
-                  <div className="absolute -bottom-1 -right-1 bg-green-500 w-4 h-4 rounded-full border-2 border-white"></div>
-                </div>
-                <div>
-                  <h3 className="font-bold text-lg text-gray-900">{booking.provider?.name || "Provider"}</h3>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-sm font-medium text-gray-600">{booking.provider?.service || "Service"}</span>
-                    <span className="text-gray-300 mx-1">•</span>
-                    <div className="flex items-center text-sm font-medium text-gray-700 bg-white px-2 py-0.5 rounded shadow-sm">
-                      <Star className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400 mr-1" />
-                      {booking.provider?.rating || "4.9"}
+                  <img 
+                    src={booking?.provider?.imageUrl || "https://i.pravatar.cc/150?u=a042581f4e29026704d"} 
+                    alt="Provider" 
+                    className="h-16 w-16 rounded-full border-2 border-green-500 shadow-sm object-cover"
+                  />
+                  {booking?.provider?.imageUrl?.includes('verification_photos') && (
+                    <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-0.5 shadow-sm">
+                      <CheckCircle2 className="h-5 w-5 text-green-600 fill-green-100" />
                     </div>
+                  )}
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-bold text-lg text-gray-900 flex items-center gap-2">
+                    {booking?.provider?.name || "Provider Name"}
+                  </h3>
+                  <div className="flex items-center gap-2 text-sm text-gray-600 mt-1">
+                    <Badge variant="secondary" className="bg-orange-50 text-orange-700 hover:bg-orange-50 border-orange-200">
+                      <Star className="h-3 w-3 mr-1 fill-orange-500 text-orange-500" />
+                      {booking?.provider?.rating || "4.9"}
+                    </Badge>
+                    <span>•</span>
+                    <span>{booking?.provider?.service || "Service Professional"}</span>
                   </div>
                 </div>
               </div>
               
-              <div className="flex gap-3">
-                <a href={`sms:${booking.provider?.phone || '+919876543210'}`} className="block">
-                  <Button size="icon" variant="outline" className="rounded-full bg-white hover:bg-gray-50 h-10 w-10 shrink-0 border-gray-200 cursor-pointer">
-                    <MessageSquare className="h-4 w-4 text-gray-600" />
+              <div className="flex gap-2 w-full mt-4">
+                 <a 
+                   href={`https://www.google.com/maps/dir/?api=1&origin=${providerLoc.lat},${providerLoc.lng}&destination=${userLoc.lat},${userLoc.lng}&travelmode=driving`}
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   className="w-full"
+                 >
+                   <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-12 rounded-xl flex items-center justify-center gap-2 shadow-lg">
+                     <ExternalLink className="h-4 w-4" />
+                     Open in Google Maps
+                   </Button>
+                 </a>
+              </div>
+
+              <div className="flex gap-3 mt-4">
+                <a href={`sms:${booking?.provider?.phone || '+919876543210'}`} className="block">
+                  <Button size="icon" variant="outline" className="rounded-full bg-white hover:bg-gray-50 h-10 w-10 shrink-0 border-gray-200 cursor-pointer text-gray-600">
+                    <MessageSquare className="h-4 w-4" />
                   </Button>
                 </a>
-                <a href={`tel:${booking.provider?.phone || '+919876543210'}`} className="block">
-                  <Button size="icon" className="rounded-full h-10 w-10 shrink-0 bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20 cursor-pointer">
-                    <Phone className="h-4 w-4 text-white" />
+                <a href={`tel:${booking?.provider?.phone || '+919876543210'}`} className="block">
+                  <Button size="icon" className="rounded-full h-10 w-10 bg-green-500 hover:bg-green-600 shadow-md shrink-0 cursor-pointer">
+                    <Phone className="h-4 w-4" />
                   </Button>
                 </a>
               </div>
@@ -331,13 +368,4 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
       </div>
     </div>
   );
-
-  // Helper to calculate rotation angle
-  function heading(path: google.maps.LatLng[], idx: number) {
-    if (!window.google || !window.google.maps || !window.google.maps.geometry) return 0;
-    if (idx >= path.length - 1) return 0;
-    const p1 = path[idx];
-    const p2 = path[idx + 1];
-    return window.google.maps.geometry.spherical.computeHeading(p1, p2);
-  }
 }

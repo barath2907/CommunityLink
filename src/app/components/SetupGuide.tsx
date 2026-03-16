@@ -57,8 +57,8 @@ export default function SetupGuide() {
       {/* Twilio Setup */}
       <Card className="p-6">
         <div className="flex items-center gap-3 mb-4">
-          <div className="h-10 w-10 bg-blue-100 rounded-lg flex items-center justify-center">
-            <Phone className="h-5 w-5 text-blue-600" />
+          <div className="h-10 w-10 bg-orange-100 rounded-lg flex items-center justify-center">
+            <Phone className="h-5 w-5 text-orange-500" />
           </div>
           <div>
             <h2 className="text-xl font-bold">Twilio SMS Setup (Optional)</h2>
@@ -66,7 +66,7 @@ export default function SetupGuide() {
           </div>
         </div>
 
-        <Alert className="mb-4 bg-blue-50 border-blue-200">
+        <Alert className="mb-4 bg-orange-50 border-orange-200">
           <AlertDescription className="text-sm">
             <strong>Note:</strong> The platform works in mock mode without Twilio. OTPs will be displayed on screen for testing.
           </AlertDescription>
@@ -76,7 +76,7 @@ export default function SetupGuide() {
           <div>
             <h3 className="font-semibold mb-2">Step 1: Get Twilio Credentials</h3>
             <ol className="list-decimal list-inside space-y-1 text-sm text-gray-700">
-              <li>Sign up for a free Twilio account at <a href="https://www.twilio.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">twilio.com</a></li>
+              <li>Sign up for a free Twilio account at <a href="https://www.twilio.com" target="_blank" rel="noopener noreferrer" className="text-orange-500 hover:underline">twilio.com</a></li>
               <li>Get a free trial phone number (Indian numbers supported)</li>
               <li>Copy your Account SID and Auth Token from the dashboard</li>
             </ol>
@@ -129,7 +129,7 @@ export default function SetupGuide() {
           <div>
             <h3 className="font-semibold mb-2">Step 1: Get Google Maps API Key</h3>
             <ol className="list-decimal list-inside space-y-1 text-sm text-gray-700">
-              <li>Go to <a href="https://console.cloud.google.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Google Cloud Console</a></li>
+              <li>Go to <a href="https://console.cloud.google.com" target="_blank" rel="noopener noreferrer" className="text-orange-500 hover:underline">Google Cloud Console</a></li>
               <li>Create a new project or select an existing one</li>
               <li>Enable these APIs:
                 <ul className="list-disc list-inside ml-6 mt-1">
@@ -176,9 +176,9 @@ export default function SetupGuide() {
       </Card>
 
       {/* Current Status */}
-      <Card className="p-6 bg-gradient-to-r from-blue-50 to-indigo-50">
+      <Card className="p-6 bg-gradient-to-r from-orange-50 to-rose-50">
         <div className="flex items-start gap-3">
-          <Key className="h-6 w-6 text-blue-600 mt-1" />
+          <Key className="h-6 w-6 text-orange-500 mt-1" />
           <div>
             <h3 className="font-semibold mb-2">Current Configuration Status</h3>
             <div className="space-y-2 text-sm">

@@ -36,7 +36,7 @@ export const generateTamilName = () => {
 // Service types
 export const serviceTypes = [
   "Plumber", "Electrician", "Painter", "Mechanic", "Carpenter",
-  "AC Repair", "Appliance Repair", "Pest Control", "Cleaning Service"
+  "AC Repair", "Appliance Repair", "Pest Control", "Cleaning Service", "Acting Driver"
 ];
 
 // Food types
@@ -72,7 +72,7 @@ export const generateProviders = (region: string, count: number = 200) => {
       documents: {
         aadhar: true,
         pan: Math.random() > 0.3,
-        drivingLicense: Math.random() > 0.5
+        drivingLicense: service === "Acting Driver" ? true : Math.random() > 0.5
       }
     });
   }
@@ -200,8 +200,9 @@ export const getNGOsByRegion = (region: string) => {
 // Current user mock (can be changed based on login)
 export let currentUser = {
   id: "USER-1",
-  name: "Murugan Kumar",
-  phone: "+91 9876543210",
+  name: "Barath",
+  phone: "+91 9840157246",
+  Email: "barathkamalesh@gmail.com",
   role: "customer",
   region: "Chennai"
 };

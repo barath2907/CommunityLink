@@ -1,38 +1,40 @@
 import { Link } from "react-router";
+import { useTranslation } from "react-i18next";
 import { User, Wrench, Utensils, Heart, ArrowLeft } from "lucide-react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 
 export default function RoleSelectionPage() {
+  const { t } = useTranslation();
   const roles = [
     {
       id: "customer",
-      title: "Customer",
-      description: "Book local services from verified providers",
+      title: t('common.roleCustomer'),
+      description: t('common.descCustomer'),
       icon: User,
-      color: "from-blue-500 to-indigo-500",
+      color: "from-orange-400 to-rose-400",
       link: "/login?role=customer"
     },
     {
       id: "provider",
-      title: "Service Provider",
-      description: "Offer your services and earn income",
+      title: t('common.roleProvider'),
+      description: t('common.descProvider'),
       icon: Wrench,
-      color: "from-purple-500 to-pink-500",
+      color: "from-amber-400 to-pink-500",
       link: "/login?role=provider"
     },
     {
       id: "foodDonor",
-      title: "Food Donor",
-      description: "Donate surplus food to help the community",
+      title: t('common.roleFoodDonor'),
+      description: t('common.descFoodDonor'),
       icon: Utensils,
       color: "from-green-500 to-emerald-500",
       link: "/login?role=foodDonor"
     },
     {
       id: "ngo",
-      title: "NGO / Charity",
-      description: "Collect donated food for those in need",
+      title: t('common.roleNGO'),
+      description: t('common.descNGO'),
       icon: Heart,
       color: "from-orange-500 to-red-500",
       link: "/login?role=ngo"
@@ -47,7 +49,7 @@ export default function RoleSelectionPage() {
           <Link to="/">
             <Button variant="ghost" size="sm">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Home
+              {t('common.backHome')}
             </Button>
           </Link>
         </div>
@@ -56,9 +58,9 @@ export default function RoleSelectionPage() {
       {/* Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold mb-4">Choose Your Role</h1>
+          <h1 className="text-4xl font-bold mb-4">{t('common.chooseRole')}</h1>
           <p className="text-xl text-gray-600">
-            Select how you'd like to participate in the CommunityLink platform
+            {t('common.chooseRoleDesc')}
           </p>
         </div>
 
@@ -73,12 +75,12 @@ export default function RoleSelectionPage() {
                       <Icon className="h-8 w-8 text-white" />
                     </div>
                     <div className="flex-1">
-                      <h3 className="text-2xl font-bold mb-2 group-hover:text-blue-600 transition-colors">
+                      <h3 className="text-2xl font-bold mb-2 group-hover:text-orange-500 transition-colors">
                         {role.title}
                       </h3>
                       <p className="text-gray-600 mb-4">{role.description}</p>
-                      <Button variant="outline" className="group-hover:bg-blue-50 group-hover:border-blue-600 group-hover:text-blue-600">
-                        Continue as {role.title}
+                      <Button variant="outline" className="group-hover:bg-orange-50 group-hover:border-orange-500 group-hover:text-orange-500">
+                        {t('common.continueAs', { role: role.title })}
                       </Button>
                     </div>
                   </div>
@@ -89,20 +91,20 @@ export default function RoleSelectionPage() {
         </div>
 
         {/* New Provider Notice */}
-        <Card className="mt-8 p-6 bg-gradient-to-r from-purple-50 to-pink-50 border-purple-200">
+        <Card className="mt-8 p-6 bg-gradient-to-r from-amber-50 to-pink-50 border-purple-200">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 bg-amber-500 rounded-lg flex items-center justify-center flex-shrink-0">
               <Wrench className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h3 className="text-xl font-bold mb-2">New Service Provider?</h3>
+              <h3 className="text-xl font-bold mb-2">{t('common.newProviderQ')}</h3>
               <p className="text-gray-700 mb-3">
                 Join our platform and get special benefits! First-time providers receive incentives 
                 on their first 10 orders. Registration fee: ₹139 (one-time)
               </p>
               <Link to="/register-provider">
-                <Button className="bg-purple-600 hover:bg-purple-700">
-                  Register as New Provider
+                <Button className="bg-amber-500 hover:bg-amber-600">
+                  {t('common.registerNewProvider')}
                 </Button>
               </Link>
             </div>

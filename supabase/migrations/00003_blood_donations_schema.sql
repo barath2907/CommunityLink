@@ -12,12 +12,8 @@ CREATE TABLE IF NOT EXISTS app_blood_donations (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
-
--- Note: RLS policies for local testing (Full public access)
 ALTER TABLE app_blood_donations ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Enable public access for select app_blood_donations" ON app_blood_donations FOR SELECT USING (true);
 CREATE POLICY "Enable public access for insert app_blood_donations" ON app_blood_donations FOR INSERT WITH CHECK (true);
 CREATE POLICY "Enable public access for update app_blood_donations" ON app_blood_donations FOR UPDATE USING (true);
-
--- Enable Realtime for blood donations table
 alter publication supabase_realtime add table app_blood_donations;

@@ -8,7 +8,13 @@ import { toast } from "sonner";
 import { createBloodDonation } from "../services/api";
 import { Droplet, AlertTriangle } from "lucide-react";
 
-export default function BloodDonationForm() {
+interface BloodDonationFormProps {
+  region?: string;
+  requester_id?: string;
+  requester_role?: string;
+}
+
+export default function BloodDonationForm({ region = "Chennai", requester_id, requester_role }: BloodDonationFormProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -40,7 +46,10 @@ export default function BloodDonationForm() {
     try {
       await createBloodDonation({
         ...formData,
-        units_required: Number(formData.units_required)
+        units_required: Number(formData.units_required),
+        region,
+        requester_id,
+        requester_role
       });
       toast.success("Emergency Blood Request Sent!");
       setOpen(false);

@@ -9,7 +9,7 @@ import * as kv from "./kv_store.tsx";
 
 // Tamil Nadu Regions
 const tamilNaduRegions = [
-  "Chennai", "Coimbatore", "Madurai", "Tiruchirappalli", "Salem",
+  "Chennai", "Coimbatore","chengalpet", "Madurai", "Tiruchirappalli", "Salem",
   "Tirunelveli", "Tiruppur", "Erode", "Vellore", "Thoothukudi",
   "Dindigul", "Thanjavur", "Ranipet", "Sivakasi", "Karur",
   "Udhagamandalam", "Hosur", "Nagercoil", "Kanchipuram", "Kumbakonam"
@@ -136,8 +136,8 @@ export const initializeProviders = async (region: string, count: number = 200) =
  */
 export const initializeFoodDonors = async (region: string, count: number = 200) => {
   const donors = [];
-  const hotelPrefixes = ["Sri", "Annapoorna", "Saravana", "Sangeetha", "A2B", "Adyar", "Hotel"];
-  const hotelSuffixes = ["Restaurant", "Hotel", "Bhavan", "Mess", "Paradise", "Grand"];
+  const hotelPrefixes = ["Sri", "Annapoorna", "Saravana", "Sangeetha", "A2B", "Adyar", "Hotel","sri"];
+  const hotelSuffixes = ["Restaurant", "Hotel", "Bhavan", "Mess", "Paradise", "Grand","balaji"];
   const coords = regionCoordinates[region];
   
   if (!coords) {
@@ -170,9 +170,6 @@ export const initializeFoodDonors = async (region: string, count: number = 200) 
   return donors;
 };
 
-/**
- * Initialize NGOs for a specific region
- */
 export const initializeNGOs = async (region: string, count: number = 200) => {
   const ngos = [];
   const ngoNames = [
@@ -211,10 +208,6 @@ export const initializeNGOs = async (region: string, count: number = 200) => {
   
   return ngos;
 };
-
-/**
- * Initialize all data for all regions
- */
 export const initializeAllData = async () => {
   console.log("Starting data initialization for all regions...");
   
@@ -230,8 +223,6 @@ export const initializeAllData = async () => {
     } catch (error) {
       console.error(`✗ Error initializing ${region}:`, error);
     }
-    
-    // Small delay to avoid overwhelming the database
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   
@@ -244,10 +235,6 @@ export const initializeAllData = async () => {
     totalRecords: tamilNaduRegions.length * 600
   };
 };
-
-/**
- * Get statistics about initialized data
- */
 export const getDataStats = async () => {
   const stats = {
     regions: tamilNaduRegions.length,

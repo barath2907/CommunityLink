@@ -53,8 +53,25 @@ export default function BookingModal({ open, onClose, provider, onConfirm }: Boo
 
     setIsSubmitting(true);
     try {
+      let lat = 13.0827;
+      let lng = 80.2707;
+
+      try {
+        const pos: any = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject);
+        });
+        lat = pos.coords.latitude;
+        lng = pos.coords.longitude;
+      } catch (err) {
+        console.warn("Using default location because:", err);
+      }
+
+      const customerId = customer.id || customer.mobile_number || customer.phone || 'GUEST';
+      
+      console.log("[BookingModal] Creating booking for customer:", customerId, "OTP generation imminent...");
+
       const dbBooking = await createBooking({
-        customer_id: customer.id || customer.phone || 'GUEST',
+        customer_id: customerId,
         customer_name: customer.name || 'Customer',
         provider_id: provider.id,
         provider_name: provider.name,
@@ -65,12 +82,13 @@ export default function BookingModal({ open, onClose, provider, onConfirm }: Boo
         address,
         problem_description: problemDescription,
         total_price: totalPrice,
-        // Mocking user location for now
-        customer_location_lat: 13.0827,
-        customer_location_lng: 80.2707,
+        customer_location_lat: lat,
+        customer_location_lng: lng,
       });
 
       toast.success("Booking confirmed! Provider will contact you soon.");
+      // Notify CustomerDashboard to immediately show "Pending" status
+      window.dispatchEvent(new CustomEvent('booking_created', { detail: dbBooking }));
       if (onConfirm && provider) {
         onConfirm(provider, { ...dbBooking, details: { totalPrice, address, bookingType } });
       }
@@ -106,10 +124,10 @@ export default function BookingModal({ open, onClose, provider, onConfirm }: Boo
         <div className="grid grid-cols-2 gap-4">
             <div 
               onClick={() => setBookingType('quick')}
-              className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${bookingType === 'quick' ? 'border-indigo-600 bg-indigo-50/50' : 'border-gray-200 hover:border-indigo-200'}`}
+              className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${bookingType === 'quick' ? 'border-rose-500 bg-rose-50/50' : 'border-gray-200 hover:border-indigo-200'}`}
             >
               <div className="flex items-center gap-2 mb-2">
-                <div className={`p-2 rounded-lg ${bookingType === 'quick' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                <div className={`p-2 rounded-lg ${bookingType === 'quick' ? 'bg-rose-500 text-white' : 'bg-gray-100 text-gray-600'}`}>
                    <Zap className="h-5 w-5" />
                 </div>
                 <h4 className="font-bold text-gray-900">Quick Work</h4>
@@ -119,10 +137,10 @@ export default function BookingModal({ open, onClose, provider, onConfirm }: Boo
 
             <div 
               onClick={() => setBookingType('scheduled')}
-              className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${bookingType === 'scheduled' ? 'border-blue-600 bg-blue-50/50' : 'border-gray-200 hover:border-blue-200'}`}
+              className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${bookingType === 'scheduled' ? 'border-orange-500 bg-orange-50/50' : 'border-gray-200 hover:border-orange-200'}`}
             >
               <div className="flex items-center gap-2 mb-2">
-                <div className={`p-2 rounded-lg ${bookingType === 'scheduled' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                <div className={`p-2 rounded-lg ${bookingType === 'scheduled' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-600'}`}>
                    <CalendarDays className="h-5 w-5" />
                 </div>
                 <h4 className="font-bold text-gray-900">Scheduled</h4>
@@ -209,7 +227,7 @@ export default function BookingModal({ open, onClose, provider, onConfirm }: Boo
           </div>
 
           {/* Price Breakdown */}
-          <div className="bg-blue-50 rounded-lg p-4 space-y-2">
+          <div className="bg-orange-50 rounded-lg p-4 space-y-2">
             <h4 className="font-semibold flex items-center gap-2">
               <IndianRupee className="h-4 w-4" />
               Price Breakdown
@@ -225,7 +243,7 @@ export default function BookingModal({ open, onClose, provider, onConfirm }: Boo
               </div>
               <div className="border-t pt-2 flex justify-between text-lg font-bold">
                 <span>Total Amount</span>
-                <span className="text-blue-600">₹{totalPrice}</span>
+                <span className="text-orange-500">₹{totalPrice}</span>
               </div>
             </div>
           </div>
@@ -239,7 +257,7 @@ export default function BookingModal({ open, onClose, provider, onConfirm }: Boo
           <Button
             onClick={handleBooking}
             disabled={isSubmitting}
-            className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+            className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600"
           >
             {isSubmitting ? "Processing..." : "Confirm Booking"}
           </Button>

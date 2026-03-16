@@ -11,7 +11,11 @@ import {
   Package,
   CheckCircle2,
   XCircle,
-  AlertCircle
+  AlertCircle,
+  ArrowLeft,
+  Navigation,
+  Zap,
+  CalendarClock
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -26,6 +30,14 @@ import { foodTypes, tamilNaduRegions } from "../data/mockData";
 import { toast } from "sonner";
 import { createFoodDonation, fetchFoodDonationsByRegion, mapDonationToFrontend } from "../services/api";
 import { getUserData } from "../utils/api";
+import Logo from "../components/Logo";
+import { supabase } from "../../lib/supabase";
+import SwiggyTrackingView from "../components/SwiggyTrackingView";
+import FlipkartTrackingView from "../components/FlipkartTrackingView";
+import BloodDonationForm from "../components/BloodDonationForm";
+import BloodDonationAlerts from "../components/BloodDonationAlerts";
+import SOSButton from "../components/SOSButton";
+import SOSAlerts from "../components/SOSAlerts";
 
 export default function FoodDonorDashboard() {
   const navigate = useNavigate();
@@ -36,9 +48,13 @@ export default function FoodDonorDashboard() {
   const [location, setLocation] = useState("Chennai");
   const [description, setDescription] = useState("");
   const [foodImage, setFoodImage] = useState<File | null>(null);
+  const [donationType, setDonationType] = useState<'quick' | 'scheduled'>('quick');
 
   const [donations, setDonations] = useState<any[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [trackingDonation, setTrackingDonation] = useState<any | null>(null);
+  const [ngoPosition, setNgoPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [trackingMode, setTrackingMode] = useState<'swiggy' | 'flipkart'>('flipkart');
 
   useEffect(() => {
     const user = getUserData();
@@ -49,6 +65,42 @@ export default function FoodDonorDashboard() {
       navigate('/login?role=donor');
     }
   }, [navigate]);
+
+  // Listen for realtime status changes on donor's donations
+  useEffect(() => {
+    if (!donor) return;
+    const region = donor.region || location;
+    const channel = supabase
+      .channel(`donor-food-updates-${region}`)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'food_donations',
+        filter: `region=eq.${region}`
+      }, (payload) => {
+        const updated = payload.new as any;
+        if (updated.status === 'picked') {
+          toast.success(`🎉 NGO "${updated.ngo_name || 'Volunteer'}" is coming to collect your ${updated.food_type}!`, { duration: 8000 });
+          setTrackingDonation(updated);
+          loadDonations(region);
+        }
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [donor, location]);
+
+  // Simulate NGO approaching when tracking
+  useEffect(() => {
+    if (!trackingDonation) return;
+    const interval = setInterval(() => {
+      setNgoPosition({
+        lat: 13.0827 + (Math.random() - 0.5) * 0.01,
+        lng: 80.2707 + (Math.random() - 0.5) * 0.01
+      });
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [trackingDonation]);
 
   const loadDonations = async (region: string) => {
     const dbDonations = await fetchFoodDonationsByRegion(region);
@@ -69,25 +121,32 @@ export default function FoodDonorDashboard() {
   };
 
   const handleSubmitDonation = async () => {
-    if (!foodType || !quantity || !pickupTime || !description) {
+    if (!foodType || !quantity || !description) {
       toast.error("Please fill all required fields");
+      return;
+    }
+    if (donationType === 'scheduled' && !pickupTime) {
+      toast.error("Please select a pickup time for scheduled donation");
       return;
     }
 
     setIsSubmitting(true);
     try {
       await createFoodDonation({
+        id: crypto.randomUUID(),
         donor_name: donor?.name || "Anonymous Donor",
         food_type: foodType,
         quantity: quantity,
-        pickup_time: new Date(pickupTime).toISOString(),
-        location: description, // using description for specific location instruction
+        pickup_time: donationType === 'quick' ? new Date().toISOString() : new Date(pickupTime).toISOString(),
+        location: description,
         region: location,
         status: "available",
+        posted_at: new Date().toISOString(),
+        donation_type: donationType,
       });
 
       toast.success("Food donation posted successfully! NGOs will be notified.");
-      
+
       // Reset form
       setFoodType("");
       setQuantity("");
@@ -96,7 +155,8 @@ export default function FoodDonorDashboard() {
       setFoodImage(null);
       if (donor) loadDonations(donor.region || location);
     } catch (e: any) {
-      toast.error("Failed to post donation.");
+      console.error('Full Supabase error:', e);
+      toast.error(`Failed to post donation: ${e?.message || e?.details || JSON.stringify(e)}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -107,7 +167,7 @@ export default function FoodDonorDashboard() {
       case "available":
         return <Badge className="bg-green-600">Available</Badge>;
       case "picked":
-        return <Badge className="bg-blue-600">Picked Up</Badge>;
+        return <Badge className="bg-orange-500">Picked Up</Badge>;
       case "expired":
         return <Badge variant="secondary">Expired</Badge>;
       default:
@@ -116,18 +176,68 @@ export default function FoodDonorDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white">
+    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white pb-20">
+      <BloodDonationAlerts region={donor?.region || location} />
+      <SOSAlerts region={donor?.region || location} currentUserId={donor?.id || donor?.phone || ""} />
+      {/* Live tracking overlay when NGO has accepted */}
+      {trackingDonation && (() => {
+        // Map donation to a booking-like object for the tracking components
+        const fakeDonationBooking = {
+          id: trackingDonation.id,
+          otp: trackingDonation.id.slice(-4), // Stable OTP based on ID since food_donations table doesn't have an otp column
+          status: 'accepted',
+          service: trackingDonation.food_type || 'Food Pickup',
+          date: trackingDonation.pickup_time || new Date().toISOString(),
+          time: new Date(trackingDonation.pickup_time || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          address: trackingDonation.location || trackingDonation.region || 'Pickup Location',
+          total_price: '0',
+          provider: {
+            name: trackingDonation.ngo_name || 'NGO Volunteer',
+            service: 'Food Collection & Delivery',
+            phone: '+919876543210',
+            imageUrl: 'https://i.pravatar.cc/150?u=ngo-volunteer',
+          },
+          provider_name: trackingDonation.ngo_name || 'NGO Volunteer',
+          details: {
+            address: trackingDonation.location || trackingDonation.region || 'Pickup Location',
+            totalPrice: '0',
+          },
+        };
+
+        return trackingMode === 'swiggy' ? (
+          <div className="fixed inset-0 z-50">
+            <div className="absolute top-4 right-4 z-[60]">
+              <Button size="sm" variant="outline" className="bg-white shadow-md" onClick={() => setTrackingMode('flipkart')}>
+                Switch to Timeline View
+              </Button>
+            </div>
+            <SwiggyTrackingView booking={fakeDonationBooking} onClose={() => setTrackingDonation(null)} />
+          </div>
+        ) : (
+          <div className="fixed inset-0 z-50 bg-white overflow-auto">
+            <div className="absolute top-4 right-4 z-[60]">
+              <Button size="sm" variant="outline" className="bg-white shadow-md" onClick={() => setTrackingMode('swiggy')}>
+                Switch to Map View
+              </Button>
+            </div>
+            <FlipkartTrackingView booking={fakeDonationBooking} onClose={() => setTrackingDonation(null)} />
+          </div>
+        );
+      })()}
+
       {/* Header */}
       <header className="bg-white border-b sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2">
-              <div className="w-10 h-10 bg-gradient-to-br from-green-600 to-emerald-600 rounded-lg flex items-center justify-center">
-                <Utensils className="h-6 w-6 text-white" />
-              </div>
-              <span className="text-xl font-bold">Food Donor Dashboard</span>
-            </Link>
+            <Logo />
             <div className="flex items-center gap-4">
+              <SOSButton 
+                userId={donor?.id || donor?.phone || ""} 
+                userName={donor?.name || "Donor"} 
+                userRole="donor" 
+                region={donor?.region || location} 
+              />
+              <BloodDonationForm region={donor?.region || location} requester_id={donor?.id} requester_role="donor" />
               <Link to="/dashboard">
                 <Button variant="outline" size="sm">
                   <User className="mr-2 h-4 w-4" />
@@ -158,20 +268,20 @@ export default function FoodDonorDashboard() {
             <div className="text-2xl font-bold text-green-600">{donations.length}</div>
             <div className="text-sm text-gray-600">Total Donations</div>
           </Card>
-          <Card className="p-6 bg-gradient-to-br from-blue-50 to-cyan-50">
-            <Package className="h-8 w-8 text-blue-600 mb-2" />
-            <div className="text-2xl font-bold text-blue-600">
-               {donations.reduce((acc, curr) => {
-                 const qty = parseInt(curr.quantity);
-                 return acc + (isNaN(qty) ? 0 : qty);
-               }, 0)}
+          <Card className="p-6 bg-gradient-to-br from-orange-50 to-cyan-50">
+            <Package className="h-8 w-8 text-orange-500 mb-2" />
+            <div className="text-2xl font-bold text-orange-500">
+              {donations.reduce((acc, curr) => {
+                const qty = parseInt(curr.quantity);
+                return acc + (isNaN(qty) ? 0 : qty);
+              }, 0)}
             </div>
             <div className="text-sm text-gray-600">Servings Donated</div>
           </Card>
-          <Card className="p-6 bg-gradient-to-br from-purple-50 to-pink-50">
-            <CheckCircle2 className="h-8 w-8 text-purple-600 mb-2" />
-            <div className="text-2xl font-bold text-purple-600">
-               {donations.length > 0 ? Math.round((donations.filter(d => d.status === 'picked').length / donations.length) * 100) : 0}%
+          <Card className="p-6 bg-gradient-to-br from-amber-50 to-pink-50">
+            <CheckCircle2 className="h-8 w-8 text-amber-500 mb-2" />
+            <div className="text-2xl font-bold text-amber-500">
+              {donations.length > 0 ? Math.round((donations.filter(d => d.status === 'picked').length / donations.length) * 100) : 0}%
             </div>
             <div className="text-sm text-gray-600">Pickup Success Rate</div>
           </Card>
@@ -192,6 +302,37 @@ export default function FoodDonorDashboard() {
               </h2>
 
               <div className="space-y-6">
+                {/* Donation Type Toggle */}
+                <div>
+                  <Label className="mb-3 block">Donation Type *</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setDonationType('quick')}
+                      className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${donationType === 'quick'
+                        ? 'border-orange-500 bg-orange-50 shadow-md'
+                        : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                    >
+                      <Zap className={`h-8 w-8 ${donationType === 'quick' ? 'text-orange-500' : 'text-gray-400'}`} />
+                      <span className={`font-semibold ${donationType === 'quick' ? 'text-orange-700' : 'text-gray-600'}`}>Quick Donation</span>
+                      <span className="text-xs text-gray-500">Pickup now / ASAP</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDonationType('scheduled')}
+                      className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${donationType === 'scheduled'
+                        ? 'border-green-500 bg-green-50 shadow-md'
+                        : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                    >
+                      <CalendarClock className={`h-8 w-8 ${donationType === 'scheduled' ? 'text-green-500' : 'text-gray-400'}`} />
+                      <span className={`font-semibold ${donationType === 'scheduled' ? 'text-green-700' : 'text-gray-600'}`}>Scheduled Donation</span>
+                      <span className="text-xs text-gray-500">Set a pickup time</span>
+                    </button>
+                  </div>
+                </div>
+
                 {/* Food Type */}
                 <div>
                   <Label htmlFor="foodType" className="flex items-center gap-2">
@@ -227,21 +368,23 @@ export default function FoodDonorDashboard() {
                     />
                   </div>
 
-                  {/* Pickup Time */}
-                  <div>
-                    <Label htmlFor="pickupTime" className="flex items-center gap-2">
-                      <Clock className="h-4 w-4" />
-                      Pickup Time *
-                    </Label>
-                    <Input
-                      id="pickupTime"
-                      type="datetime-local"
-                      value={pickupTime}
-                      onChange={(e) => setPickupTime(e.target.value)}
-                      min={new Date().toISOString().slice(0, 16)}
-                      className="mt-1"
-                    />
-                  </div>
+                  {/* Pickup Time — only for Scheduled */}
+                  {donationType === 'scheduled' && (
+                    <div>
+                      <Label htmlFor="pickupTime" className="flex items-center gap-2">
+                        <Clock className="h-4 w-4" />
+                        Pickup Time *
+                      </Label>
+                      <Input
+                        id="pickupTime"
+                        type="datetime-local"
+                        value={pickupTime}
+                        onChange={(e) => setPickupTime(e.target.value)}
+                        min={new Date().toISOString().slice(0, 16)}
+                        className="mt-1"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Location */}
