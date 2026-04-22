@@ -142,12 +142,17 @@ export default function ProviderDashboard() {
   const handleCapturePhoto = async (imageSrc: string) => {
     setIsProcessingPhoto(true);
     try {
+      if (!imageSrc || !imageSrc.startsWith('data:')) {
+        throw new Error("Invalid image source. Please try capturing again.");
+      }
+
       // Convert base64 to Blob
       const res = await fetch(imageSrc);
+      if (!res.ok) throw new Error("Failed to process image data.");
       const blob = await res.blob();
       
       const fileName = `live_${provider.id}_${Date.now()}.jpg`;
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from('verification_photos')
         .upload(fileName, blob, {
           contentType: 'image/jpeg',
@@ -190,12 +195,17 @@ export default function ProviderDashboard() {
     setIsProcessingPhoto(true);
 
     try {
+      if (!imageSrc || !imageSrc.startsWith('data:')) {
+        throw new Error("Invalid image source. Please try capturing again.");
+      }
+
       // Convert base64 to Blob
       const res = await fetch(imageSrc);
+      if (!res.ok) throw new Error("Failed to process image data.");
       const blob = await res.blob();
       
       const fileName = `verify_${jobToVerify.id}_${Date.now()}.jpg`;
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from('verification_photos')
         .upload(fileName, blob, {
           contentType: 'image/jpeg',

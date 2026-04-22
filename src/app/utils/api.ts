@@ -1,6 +1,8 @@
-import { projectId, publicAnonKey } from '/utils/supabase/info';
+import { projectId, publicAnonKey } from '../../../utils/supabase/info';
 
-const API_BASE_URL = `https://${projectId}.supabase.co/functions/v1/make-server-7b620cf6`;
+const API_BASE_URL = projectId 
+  ? `https://${projectId}.supabase.co/functions/v1/make-server-7b620cf6`
+  : '';
 
 // Get stored auth token
 export const getAuthToken = (): string | null => {
@@ -34,13 +36,19 @@ const apiRequest = async (
   endpoint: string,
   options: RequestInit = {}
 ): Promise<any> => {
+  if (!API_BASE_URL) {
+    const errorMsg = "API Configuration Error: projectId is missing or undefined.";
+    console.error(errorMsg);
+    throw new Error(errorMsg);
+  }
+
   const userToken = getAuthToken();
   
-  const headers: HeadersInit = {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'apikey': publicAnonKey,
-    'Authorization': `Bearer ${publicAnonKey}`,
-    ...options.headers,
+    'apikey': publicAnonKey || '',
+    'Authorization': `Bearer ${publicAnonKey || ''}`,
+    ...(options.headers as Record<string, string>),
   };
 
   // Override with user token if available (for authenticated endpoints)
@@ -52,21 +60,31 @@ const apiRequest = async (
     headers['Authorization'] = `Bearer ${userToken}`;
   }
 
+  const url = `${API_BASE_URL}${endpoint}`;
+  
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(url, {
       ...options,
       headers,
     });
 
-    const data = await response.json();
-
     if (!response.ok) {
-      throw new Error(data.error || `API Error: ${response.status}`);
+      let errorData;
+      try {
+        errorData = await response.json();
+      } catch {
+        errorData = { error: `HTTP ${response.status}: ${response.statusText}` };
+      }
+      throw new Error(errorData.error || `API Error: ${response.status}`);
     }
 
-    return data;
+    return await response.json();
   } catch (error: any) {
-    console.error(`API Request Error (${endpoint}):`, error);
+    console.error(`API Request Error (${url}):`, error);
+    // Provide a more descriptive error if it's a TypeError (likely network/URL related)
+    if (error instanceof TypeError && error.message === 'Failed to fetch') {
+      throw new Error("Network error or invalid API URL. Please check your internet connection.");
+    }
     throw error;
   }
 };
