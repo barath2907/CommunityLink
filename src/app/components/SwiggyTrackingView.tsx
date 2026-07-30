@@ -19,8 +19,7 @@ interface SwiggyTrackingViewProps {
 }
 
 export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingViewProps) {
-  // @ts-ignore
-  const apiKey = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY || "";
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
   const { isLoaded } = useJsApiLoader({
     id: 'google-map-script',
     googleMapsApiKey: apiKey,
@@ -86,24 +85,22 @@ export default function SwiggyTrackingView({ booking, onClose }: SwiggyTrackingV
       {
         origin: providerLoc,
         destination: userLoc,
-        travelMode: window.google.maps.TravelMode.DRIVING
+        travelMode: window.google.maps.TravelMode.DRIVING,
       },
       (result, travelStatus) => {
         if (travelStatus === window.google.maps.DirectionsStatus.OK && result) {
-          console.log("Directions found!");
           setDirections(result);
           const leg = result.routes[0].legs[0];
           setEta(leg.duration?.text || "Unknown");
         } else {
           console.warn(`Directions status: ${travelStatus}`);
-          setEta("Direct Route");
+          setEta("~15 mins");
         }
       }
     );
   }, [isLoaded, apiKey, providerLoc.lat, providerLoc.lng, userLoc.lat, userLoc.lng]);
 
-  // Memoize the path array to prevent unstable references causing 'setAt' errors
-  const polylinePath = useMemo(() => [currentPosition || providerLoc, userLoc], [currentPosition, providerLoc, userLoc]);
+  // Unused polylinePath removed
 
   // 2. Real-Time Subscription to Provider Movement
   useEffect(() => {
